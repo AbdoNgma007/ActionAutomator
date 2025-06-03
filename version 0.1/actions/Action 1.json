@@ -1,0 +1,69 @@
+{
+    "actions": {
+        "clicks": {
+            "12": {
+                "clicks": "-",
+                "type": "double"
+            },
+            "2": {
+                "clicks": 2,
+                "type": "left"
+            },
+            "4": {
+                "clicks": 2,
+                "type": "left"
+            },
+            "5": {
+                "clicks": "-",
+                "type": "double"
+            },
+            "7": {
+                "clicks": "-",
+                "type": "double"
+            },
+            "9": {
+                "clicks": 1,
+                "type": "left"
+            }
+        },
+        "dragto": {},
+        "hotkeys": {},
+        "locates": {},
+        "messages": {},
+        "moveto": {
+            "1": {
+                "x": 50,
+                "y": 124
+            },
+            "11": {
+                "x": 276,
+                "y": 214
+            },
+            "3": {
+                "x": 717,
+                "y": 336
+            },
+            "6": {
+                "x": 1265,
+                "y": 165
+            },
+            "8": {
+                "x": 1600,
+                "y": 75
+            }
+        },
+        "scrolls": {},
+        "texts": {
+            "10": {
+                "text": "appl\n"
+            }
+        },
+        "urls": {},
+        "waits": {}
+    },
+    "schedule": {
+        "active": false,
+        "day": "everyday",
+        "time": "00:00"
+    }
+}

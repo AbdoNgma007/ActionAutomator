@@ -1,0 +1,23 @@
+{
+    "actions": {
+        "clicks": {},
+        "dragto": {},
+        "hotkeys": {},
+        "locates": {
+            "1": {
+                "path": "d:\\My Projects\\Desktop\\ActionAutomator\\version 0.2\\assets\\screenshot\\screenshot_20250530_094824.jpg"
+            }
+        },
+        "messages": {},
+        "moveto": {},
+        "scrolls": {},
+        "texts": {},
+        "urls": {},
+        "waits": {}
+    },
+    "schedule": {
+        "active": false,
+        "day": "everyday",
+        "time": "00:00"
+    }
+}

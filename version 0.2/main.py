@@ -6,7 +6,7 @@ from tkinter.scrolledtext import ScrolledText
 from pystray import Icon, Menu, MenuItem
 from PIL import Image
 from threading import Thread
-from win32com.client import Dispatch
+from assets.package.screenshote.capture import ScreenShot
 import pyautogui
 import pyperclip
 import keyboard
@@ -15,6 +15,7 @@ import schedule
 import json
 import os
 import webbrowser
+import re
 
 
 # Paths
@@ -22,29 +23,37 @@ __BASE_DIR__ = os.path.dirname(os.path.abspath(__file__))
 __ASSETS_DIR__ = os.path.join(__BASE_DIR__, "assets")
 __ACTIONS_DIR__ = os.path.join(os.getcwd(), "actions")
 
-# Name app after executable
-app_name = "ActionAutomator.exe"
-# Path app
-app_path = os.path.join(os.getcwd(), app_name)
-# Startup path
-startup_path = os.path.join(
-    os.getenv("APPDATA"), "Microsoft", "Windows", "Start Menu", "Programs", "Startup"
-)
-
-# نسخ التطبيق إلى مجلد Startup
-if not os.path.exists(os.path.join(startup_path, "ActionAutomator.lnk")):
-    shell = Dispatch('WScript.Shell')
-    shortcut = shell.CreateShortCut(os.path.join(startup_path, "ActionAutomator.lnk"))
-    shortcut.Targetpath = app_path
-    shortcut.WorkingDirectory = startup_path
-    shortcut.save()
-
 os.makedirs(__ACTIONS_DIR__, exist_ok=True)
 
 # Images
 __IMAGE_ICON__ = os.path.join(__ASSETS_DIR__, "img\\icon.png")
 
-pyautogui.PAUSE = 1.0
+class FileJson:
+
+    def __init__(self, name: str=None):
+        self.__file_exist = False
+        self.__file_path = os.path.join(__ASSETS_DIR__, f"{name}.json")
+        self.__createFileJson(name)
+    
+    def __createFileJson(self, nm: str):
+        if not os.path.exists(self.__file_path):
+            self.__file_exist = True
+            with open(self.__file_path, "x", encoding="utf-8") as fileJs:
+                fileJs.close()
+    
+    def set(self, **kwargs):
+        with open(self.__file_path, "w", encoding="utf-8") as fileJs:
+            json.dump(kwargs, fileJs, indent=4, sort_keys=True)
+            fileJs.close()
+
+    def get(self):
+        with open(self.__file_path, "r", encoding="utf-8") as fileJs:
+            setting = json.load(fileJs,)
+            fileJs.close()
+        return setting
+
+    def checkCreate(self):
+        return self.__file_exist
 
 class Actions:
 
@@ -307,12 +316,22 @@ class Actions:
             if file:
                 value_locate.set(file)
         
+        def select_item():
+            path_screenshot = os.path.join(__ASSETS_DIR__, "screenshot")
+
+            os.makedirs(path_screenshot, exist_ok=True)
+
+            sc = ScreenShot(path_screenshot, 1.0)
+            if sc.getPositions():
+                self.__set_locate = sc.getPath()
+            toplevel.destroy()
+        
         toplevel = Toplevel(self.__master, padx=15, pady=15)
         toplevel.resizable(False, False)
         toplevel.wm_attributes("-toolwindow", True)
         toplevel.title("Locate")
-        toplevel.columnconfigure((1), weight=1)
-        toplevel.rowconfigure(1, weight=1)
+        toplevel.columnconfigure(1, weight=1)
+        toplevel.rowconfigure(2, weight=1)
         self.resizeWindow(toplevel, (400, 200))
         lbl_locate = Label(toplevel, text="Image :", font=(None, 10))
         lbl_locate.grid(row=0, column=0, padx=(0, 5), pady=(5, 0))
@@ -321,8 +340,10 @@ class Actions:
         ent_locate.grid(row=0, column=1, sticky="we", pady=(5, 0))
         ent_locate.focus()
         ent_locate.bind("<Button-1>", event_select_file)
+        btn_screenshot = Button(toplevel, text="Select item from screen", relief="groove", command=select_item)
+        btn_screenshot.grid(row=1, column=0, columnspan=2, pady=(10, 0), sticky="news")
         btn_set = Button(toplevel, text="set argument", relief="groove", command=set_locate)
-        btn_set.grid(row=1, column=0, columnspan=2, pady=(10, 0), sticky="news")
+        btn_set.grid(row=2, column=0, columnspan=2, pady=(10, 0), sticky="news")
         toplevel.grab_set()
         toplevel.wait_window()
         return self.__set_locate
@@ -360,10 +381,12 @@ class Application( Tk ):
         self.tab_main = Frame(self.notebook, padx=25, pady=25)
         self.tab_actions = Frame(self.notebook, padx=25, pady=25)
         self.tab_threads = Frame(self.notebook)
+        self.tab_setting = Frame(self.notebook, padx=25, pady=25)
         # add tabs to container
         self.notebook.add(self.tab_main, text="Action Recorder")
         self.notebook.add(self.tab_actions, text="Actions")
         self.notebook.add(self.tab_threads, text="Threads")
+        self.notebook.add(self.tab_setting, text="Settings")
         # variables
         self.list_moveto = {}
         self.list_dragto = {}
@@ -377,6 +400,12 @@ class Application( Tk ):
         self.list_locate = {}
         self.terminate_automation = False
         self.terminate_schedule = True
+        # setting
+        self.setting_json = FileJson("settings")
+        if self.setting_json.checkCreate():
+            self.setting_json.set(
+                wait=1.0,
+            )
         # file json
         self.data_json = {}
         # jobs
@@ -387,6 +416,9 @@ class Application( Tk ):
         self.mainDesign()
         self.actionDesign()
         self.threadDesign()
+        self.settingDesign()
+        # update code
+        self.updateCode()
         # auto display position
         self.autoDisplayCurrentPosition()
         # create button events
@@ -592,6 +624,19 @@ class Application( Tk ):
         # set scrollbar in table
         self.th_treeview.configure(yscrollcommand=self.th_scroll_table.set)
 
+    def settingDesign(self):
+        self.frm_setting = Frame(self.tab_setting)
+        self.frm_setting.pack(fill=X)
+        # general
+        self.lbl_wait = Label(self.frm_setting, text="Wait")
+        self.lbl_wait.pack(anchor="nw")
+        self.value_wait = DoubleVar(value=1.0)
+        self.sp_wait = ttk.Spinbox(self.frm_setting, textvariable=self.value_wait, justify="center", from_=1.0, 
+        to=2.5, state="readonly", increment=0.1)
+        self.sp_wait.pack(anchor="nw")
+        self.btn_save = Button(self.tab_setting, text="Save", relief=GROOVE, command=self.updateSetting)
+        self.btn_save.pack(fill=X, pady=(10, 0), side=BOTTOM)
+
 ######################################################################################
 ###################### Programming [ Page Main] ######################################
 ######################################################################################
@@ -606,7 +651,7 @@ class Application( Tk ):
         events = [
             ("move_to", self.__eventMoveTo), ("leftClick", self.__eventLeftClick), ("middleClick", self.__eventMiddleClick), 
             ("rightClick", self.__eventRightClick), ("doubleClick", self.__eventDoubleClick), ("tripleClick", self.__eventTripleClick),
-            ("drag_to", self.__eventDragTo), ("screenshot", self.__eventScreenshot), ("write", self.__eventWrite),
+            ("drag_to", self.__eventDragTo), ("write", self.__eventWrite),
             ("wait", self.__eventWait), ("url", self.__eventUrl), ("hotkey", self.__eventHotkey), 
             ("message", self.__eventMessage), ("scroll", self.__eventScroll), ("locate", self.__eventLocate)
         ]
@@ -725,13 +770,13 @@ class Application( Tk ):
                 "dragto": lambda k, v: ("Drag To", f"x={v['x']} | y={v['y']}"),
                 "clicks": lambda k, v: (f"{v['type'].capitalize()} Click", 
                                         f"clicks={v['clicks']}" if v["type"] not in ["double", "triple"] else '-' ),
-                "texts": lambda k, v: ("Write", f"{"full" if v["text"] else "empty"}"),
+                "texts": lambda k, v: ("Write", f"{'full' if v['text'] else 'empty'}"),
                 "waits": lambda k, v: ("Wait", f"{v['sleep']}s"),
                 "urls": lambda k, v: ("Url", f"{v['url']}"),
                 "locates": lambda k, v: ("Locate", f"{v['path']}"),
-                "messages": lambda k, v: ("Message", f"{"full" if v["content"] else "empty"}"),
+                "messages": lambda k, v: ("Message", f"{'full' if v['content'] else 'empty'}"),
                 "hotkeys": lambda k, v: ("Hotkey", f"{v['key']}"),
-                "scrolls": lambda k, v: ("Scroll", f"step={v['step'] if v["step"] else "step=0"}"),
+                "scrolls": lambda k, v: ("Scroll", f"step={v['step'] if v['step'] else 'step=0'}"),
                 
             }
             # insert data action in main table
@@ -834,6 +879,27 @@ class Application( Tk ):
                 with open(os.path.join(__ACTIONS_DIR__, f"{values[1]}.json"), "w", encoding="utf-8") as fileJsonWrite:
                     json.dump(data_json, fileJsonWrite, indent=4, sort_keys=True)
 
+######################################################################################
+###################### Programming [ Page Settings] ##################################
+######################################################################################
+
+    def updateCode(self):
+        setting = self.setting_json.get()
+        # setup
+        pyautogui.PAUSE = setting["wait"]
+        # set
+        self.value_wait.set(setting["wait"])
+
+    def updateSetting(self):
+        # variables
+        wait = self.value_wait.get()
+        # update code
+        pyautogui.PAUSE = wait
+        # update file
+        self.setting_json.set(wait=wait)
+        # message
+        messagebox.showinfo("setting", "updated !")
+
 #########################################################################
 ####################### Events ##########################################
 #########################################################################
@@ -887,9 +953,6 @@ class Application( Tk ):
         self._action_counter += 1
         self.title("ActionAutomator*")
     
-    def __eventScreenshot(self):
-        pass
-
     def __eventWrite(self):
         self.list_texts[str(self._action_counter)] = {"text": ""}
         self.ma_treeview.insert('', END, values=(self._action_counter, "Write", "empty"))
@@ -934,7 +997,7 @@ class Application( Tk ):
 
     def __eventLocate(self):
         self.list_locate[str(self._action_counter)] = {"path": ''}
-        self.ma_treeview.insert('', END, values=(self._action_counter, "Locate", ""))
+        self.ma_treeview.insert('', END, values=(self._action_counter, "Locate", "empty"))
         self.ma_treeview.yview_moveto(1)
         self._action_counter += 1
         self.title("ActionAutomator*")
@@ -1242,8 +1305,8 @@ class Application( Tk ):
             elif action_id in self.list_locate:
                 image = self.list_locate[action_id]["path"]
                 try:
-                    locate = pyautogui.locateOnScreen(image, grayscale=True, confidence=0.7)
-                    x, y = pyautogui.center(locate)
+                    x, y = pyautogui.locateCenterOnScreen(image, grayscale=True, confidence=0.7)
+                    # x, y = pyautogui.center(locate)
                     pyautogui.moveTo(x, y)
                 except pyautogui.ImageNotFoundException:
                     print("Image not found")
@@ -1288,10 +1351,26 @@ class Application( Tk ):
         if items:
             for row in items:
                 self.ma_treeview.delete(row)
+            self.updateIdActions()
+    
+    def updateIdActions(self):
+        old_values = self.ma_treeview.get_children()
+
+        for new_index, row in enumerate(old_values, start=1):
+            # get value from row
+            row_value = self.ma_treeview.item(row)["values"]
+            # change id event
+            row_value[0] = new_index
+            # update row
+            self.ma_treeview.item(row, values=row_value)
+        
+        # set last id event
+        self._action_counter = len(old_values) if old_values else 1
 
 ######################################################################################
 ###################### Icon in taskbar ###############################################
 ######################################################################################
+
     def on_quit(self, icon, item):
         """Quit the application."""
         self.terminate_schedule = False
